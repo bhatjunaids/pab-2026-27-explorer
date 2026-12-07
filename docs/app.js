@@ -144,22 +144,21 @@ function table(id, cols, rows, opts = {}) {
 }
 
 /* ---------------- tabs ---------------- */
-const TABS = [
-  ["overview", "Overview"], ["mix", "Budget mix"], ["compare", "Compare line items"], ["appraisal", "Appraisal cuts"],
-  ["utilisation", "2025-26 spend"], ["spill", "Spill-over"], ["works", "Works & schools"], ["context", "State context"],
-  ["ask", "Ask"], ["checks", "Data & checks"],
-];
+/* Four plain tabs; the in-depth pages (DETAIL in simple.js) sit behind "Full details". */
+const TABS = [["home", "Summary"], ["states", "Compare states"], ["ask", "Ask"], ["more", "Full details"]];
+const page = () => { const t = location.hash.slice(1).split("/")[0]; return R[t] && !t.endsWith("_after") ? t : "home"; };
 const R = {};
 function route() {
-  const t = (location.hash || "#overview").slice(1).split("/")[0];
-  const cur = TABS.find(x => x[0] === t) ? t : "overview";
-  document.getElementById("tabs").innerHTML = TABS.map(([k, l]) => `<a href="#${k}" class="${k === cur ? "on" : ""}">${l}</a>`).join("");
+  const cur = page(), tab = TABS.find(x => x[0] === cur) ? cur : "more";
+  document.getElementById("tabs").innerHTML = TABS.map(([k, l]) => `<a href="#${k}" class="${k === tab ? "on" : ""}" ${k === tab ? 'aria-current="page"' : ""}>${l}</a>`).join("");
+  // the Summary shows one state and has its own buttons, so the multi-state picker is hidden there
+  document.getElementById("stateLegend").hidden = cur === "home" || cur === "more";
   render(cur);
 }
 function render(t) {
-  t = t || (location.hash || "#overview").slice(1).split("/")[0] || "overview";
+  t = t || page();
   const m = document.getElementById("main");
-  m.innerHTML = (R[t] || R.overview)();
+  m.innerHTML = (TABS.find(x => x[0] === t) ? "" : '<p class="back"><a href="#more">← Full details</a></p>') + R[t]();
   if (R[t + "_after"]) R[t + "_after"]();
 }
 addEventListener("hashchange", () => { route(); scrollTo(0, 0); });
@@ -557,7 +556,7 @@ R.works = () => {
   const byD = groupBy(sel, a => a[1]);
   const drows = Object.entries(byD).map(([d, a]) => ({d: +d, name: D.school_districts[+d].d, n: sum(a, x => x[2]), q: sum(a, x => x[3]), acts: a.length}))
     .sort((a, b) => b.n - a.n);
-  const nD = uniq(D.school_districts.filter(x => x.st === st && x.d !== "(state level)").map(x => x.d)).length;
+  const nD = uniq(D.school_districts.filter(x => x.st === st && x.d !== "(district not given)").map(x => x.d)).length;
   const q = (S.wkQ || "").trim().toLowerCase();
   const dsel = S.wkD != null ? +S.wkD : null;
   let schoolList = "";
@@ -579,7 +578,7 @@ R.works = () => {
   <div class="grid g4">
     <div class="card tile"><div class="l">School-level approvals</div><div class="v">${inr(sum(sel, a => a[2]))}</div></div>
     <div class="card tile"><div class="l">Physical quantity</div><div class="v">${inr(sum(sel, a => a[3]))}</div></div>
-    <div class="card tile"><div class="l">Districts covered</div><div class="v">${drows.filter(r => r.name !== "(state level)").length} <span class="sub">of ${nD} in the lists</span></div></div>
+    <div class="card tile"><div class="l">Districts covered</div><div class="v">${drows.filter(r => r.name !== "(district not given)").length} <span class="sub">of ${nD} in the lists</span></div></div>
     <div class="card tile"><div class="l">Top-5 districts' share</div><div class="v">${pct(sum(drows.slice(0, 5), x => x.n) / Math.max(1, sum(drows, x => x.n)), 0)}</div></div>
   </div>
   <div class="two" style="margin-top:14px">
@@ -700,7 +699,6 @@ function drawPicker() {
   document.getElementById("stateLegend").innerHTML = ALL.map(s =>
     `<button type="button" class="stpick ${ST.includes(s) ? "" : "off"}" data-pick="${s}" aria-pressed="${ST.includes(s)}" title="${esc(sname(s))} — click to ${ST.includes(s) ? "hide" : "show"}">${sw(s)}<b>${esc(abbr(s))}</b></button>`).join("") +
     `<button type="button" class="stpick" data-pick="*" title="Show all states">All</button>`;
-  document.getElementById("brandSub").textContent = `${ST.map(sname).join(" · ")} — approvals, appraisal cuts and spill-over, every line item`;
 }
 document.addEventListener("click", e => {
   const b = e.target.closest("[data-pick]"); if (!b) return;
@@ -713,13 +711,16 @@ document.addEventListener("click", e => {
 });
 
 /* ---------------- boot ---------------- */
-fetch("data.json").then(r => r.json()).then(j => {
+// wait for simple.js and ask.js too: cached data can arrive before they have run
+const ready = new Promise(ok => document.readyState === "loading" ? addEventListener("DOMContentLoaded", ok) : ok());
+Promise.all([fetch("data.json").then(r => r.json()), ready]).then(([j]) => {
   D = j;
   ALL = Object.keys(D.states);
   ALL.forEach((s, i) => SCOL[s] = `var(--s${i + 1})`);
   let saved = null; try { saved = JSON.parse(localStorage.getItem("pab.states") || "null"); } catch (_) {}
   ST = Array.isArray(saved) && saved.filter(s => ALL.includes(s)).length ? ALL.filter(s => saved.includes(s)) : ALL.slice();
   derive();
+  deriveFocus();
   drawPicker();
   window.PAB = {D, S, get ST() { return ST; }, get ALL() { return ALL; }, SCOL, SCHEME, esc, inr, cr, pct, rupees, sum, groupBy, uniq, sname, abbr, table, hbars, seg, render, sw, pageRef, key};
   route();

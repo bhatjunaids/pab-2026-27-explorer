@@ -8,18 +8,33 @@ and **Telangana**. The state buttons in the header choose which states every tab
 
 ## What's in it
 
+Four tabs, written for people making decisions:
+
 | Tab | What it answers |
 |---|---|
-| Overview | Total approval, fresh vs spill-over, proposal vs recommendation, central/state share, per-child figures, computed headline findings |
-| Budget mix | Every state's fresh approval by major component → sub component → activity → line item (drillable), as ₹, % of state, ₹ per govt child, cut %, unit cost |
-| Compare line items | The same national activity code side by side across states — quantity, unit cost, amount, remark |
-| Appraisal cuts | What DoSEL cut, dropped or raised, with the coordinator's remark for each line; remark search |
-| 2025-26 spend | Approval vs expenditure by scheme, major and sub component |
-| Spill-over | Earlier non-recurring works still open: approved, completed, cancelled, carried over |
-| Works & schools | School-wise list of fresh non-recurring approvals (MP, UP), by district and type of work; school search |
-| State context | Section I indicators (GER, retention, vacancies, infrastructure, KGBV, CwSN, APAAR…), compliance checklist, PAB directions — each cell cites its PDF page |
+| Summary | One state on one page: new money, how much is in our focus areas, what needs attention and a suggested step for each, every focus area (asked / approved / spent last year) with the items and the board's reasons inside |
+| Compare states | Focus areas side by side (₹ crore, share of new money, approved vs asked, last year's spending) and the rate each state is paid per unit |
 | Ask | Plain-English questions → a validated filter → figures computed on the page |
-| Data & checks | Reconciliation of every printed figure, findings, CSV downloads |
+| Full details | The in-depth pages: cuts, last year's spending, unfinished work, schools and districts, full budget, any item, state indicators, funding, data checks and CSV downloads |
+
+`#home/UP` (or `Haryana`, `MP`, `KN`, `MH`, `TG`) links straight to one state's summary.
+
+### Changing the focus areas
+
+Edit `docs/focus.js`: each area lists national activity codes or a rule on the budget head. No rebuild is
+needed, but raise the `?v=` number on the scripts in `docs/index.html` so browsers fetch the new file. The page
+refuses to load if a budget line is claimed by two areas. Areas cover classes up to 8, plus all teacher education.
+
+### How "What needs attention" is decided (`docs/simple.js`)
+
+* SNA-SPARSH account not open at the PAB meeting.
+* A focus budget head spent under 60% last year and has ₹1 crore or more this year. 2025-26 spending is published
+  only for whole heads, so it can be wider than the focus area.
+* FLN material rate below 60% of the highest rate among the other states.
+* ₹1 crore or more cut from focus areas; ₹10 crore or more of older focus-area work unfinished.
+* A quarter or more of DIET academic posts vacant.
+
+The suggested steps are the dashboard's prompts, not PAB decisions.
 
 ## Data and checks
 

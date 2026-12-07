@@ -160,7 +160,7 @@ for st, rows in schools.items():
         if r['udise'] is None:          # 'N/A' — approved without a school list
             continue
         agg[(r['scheme'][0], key(r['activity']), key(r['master']))] += r['qty'] or 0
-        dk = (st, r['district'] or '(state level)')
+        dk = (st, r['district'] or '(district not given)')
         if dk not in di:
             di[dk] = len(sch_districts)
             sch_districts.append(dict(st=st, d=dk[1]))

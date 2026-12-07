@@ -427,6 +427,7 @@ const ASK = (() => {
     }
     out.rows.sort((a, b) => ((a.v == null) - (b.v == null)) || (spec.sort === "asc" ? a.v - b.v : b.v - a.v));
     out.allCount = out.rows.length;
+    out.blank = out.rows.filter(r => /^\(district not given\)/.test(r.label)).length;   // schools the PDF lists without a district
     out.rows = out.rows.slice(0, spec.limit);
     return out;
   }
@@ -477,7 +478,7 @@ const ASK = (() => {
     if (spec.group_by === "state" || spec.dataset === "utilisation" && spec.group_by === "state")
       return `${MLAB[spec.measure]}: ${out.rows.map(r => `${esc(r.label)} <b>${f(r.v)}</b>${r.n != null ? ` <span class="muted">(${r.n} ${r.n === 1 ? "item" : "items"})</span>` : ""}`).join(" · ")}.`;
     const top = out.rows[0];
-    const tot = out.total != null && out.allCount > 1 ? ` In all, ${f(out.total)} across ${out.allCount} ${GLAB[spec.group_by] === "each row" ? (spec.dataset === "items" ? "line items" : "works") : plural(GLAB[spec.group_by])}.` : "";
+    const tot = out.total != null && out.allCount > 1 ? ` In all, ${f(out.total)} across ${out.allCount - (spec.group_by === "district" ? out.blank : 0)} ${GLAB[spec.group_by] === "each row" ? (spec.dataset === "items" ? "line items" : "works") : plural(GLAB[spec.group_by])}.` : "";
     return `${spec.sort === "asc" ? "Lowest" : "Largest"} ${mlab}: <b>${esc(top.label)}</b> at <b>${f(top.v)}</b>.${tot}`;
   }
 
@@ -519,22 +520,12 @@ const ASK = (() => {
 
   /* ---------------- 6. UI ---------------- */
   const EX = [
-    "How much was approved for KGBVs in each state?",
-    "Compare unit cost of smart classrooms across states",
+    "How much was approved for uniforms in each state?",
+    "Compare FLN across states by activity",
     "Top 10 line items cut in UP",
     "Which items were not recommended in MP?",
-    "Teacher salaries per child by state",
-    "Compare FLN recommended across states by activity",
-    "Spill-over by major component",
     "Which districts in UP get the most smart classrooms?",
-    "Compare KGBV recommended in Karnataka, Maharashtra and Telangana",
-    "Which districts in Telangana get the most works?",
-    "2025-26 utilisation by sub component",
-    "GER at secondary stage",
     "Teacher vacancies",
-    "Items with remark \"not under the purview\"",
-    "Sub components with cut above 30%",
-    "Share of ICT in fresh approval by state",
   ];
   const getLS = k => { try { return localStorage.getItem(k) || ""; } catch (_) { return ""; } };
   const setLS = (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch (_) {} };
@@ -545,19 +536,21 @@ const ASK = (() => {
     const mode = getLS(LS_MODE) || "parser";
     const hasKey = !!getLS(LS_KEY);
     const model = getLS(LS_MODEL) || MODELS[0].id;
-    return `<h1>Ask the PAB data</h1>
-    <p class="lede"><b>Every number below is computed on this page, not written by a language model.</b> Your question becomes a small filter — which data, which states, which names, how to group — and the filter that ran is always shown, so you can see exactly what was counted.</p>
+    return `<h1 class="big">Ask a question about the budget</h1>
+    <p class="lede">Type it in plain English, or try one of these. Every answer is counted from the board's own figures and shows what was counted.</p>
     <div class="card">
       <form id="askForm" class="ask-box" autocomplete="off"><input id="askQ" type="text" placeholder="e.g. How much did UP get for uniforms compared with MP?" value="${esc(last ? last.q : "")}" aria-label="Your question"><button class="btn" id="askGo" type="submit">Ask</button></form>
       <div class="examples" style="margin-top:10px">${EX.map(e => `<button type="button" data-ex="${esc(e)}">${esc(e)}</button>`).join("")}</div>
+      <details style="margin-top:12px" ${mode === "claude" ? "open" : ""}><summary>Settings</summary>
       <div class="controls" style="margin:12px 0 0">
-        <span class="ctl-l">Translator</span>
+        <span class="ctl-l">Questions are read by</span>
         <span class="seg"><button type="button" data-mode="parser" class="${mode === "parser" ? "on" : ""}">Built-in parser</button><button type="button" data-mode="claude" class="${mode === "claude" ? "on" : ""}">Claude (your key)</button></span>
         ${mode === "claude" ? `<select id="askModel">${MODELS.map(m => `<option value="${m.id}" ${m.id === model ? "selected" : ""}>${esc(m.label)}</option>`).join("")}</select>
           ${hasKey ? `<span class="sub">API key saved in this browser.</span> <button type="button" class="btn ghost" id="askForget">Forget key</button>` :
           `<input id="askKey" type="password" placeholder="sk-ant-… (stored only in this browser)" style="min-width:260px"><button type="button" class="btn ghost" id="askSave">Save key</button>`}` : ""}
       </div>
       ${mode === "claude" ? `<p class="sub" style="margin:8px 0 0">Your key is kept in this browser's local storage and sent only to <code>api.anthropic.com</code>. It is never written into this page or its repository. Claude sees your question and the names of components and indicators — no figures.</p>` : `<p class="sub" style="margin:8px 0 0">The built-in parser understands states, schemes, component and item names, "cut", "not recommended", "unit cost", "per child", "spill-over", "2025-26", "district", indicator names, "top N" and amount thresholds. Switch to Claude for free-form phrasing.</p>`}
+      </details>
     </div>
     <div id="askOut">${last ? last.html : ""}</div>`;
   }
